@@ -1,14 +1,11 @@
 # Copyright: https://github.com/michaelerne/adventofcode-2024/blob/main/template.py
 
 from collections import Counter
-from functools import cache
 from heapq import nlargest, nsmallest
 from math import prod
 
 from run_util import run_puzzle
 
-
-@cache
 def parse_data(data):
     return Counter(data.split())
 
