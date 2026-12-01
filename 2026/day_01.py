@@ -1,42 +1,28 @@
 # Copyright: https://github.com/michaelerne/adventofcode-2024/blob/main/template.py
 
+from collections import Counter
+from functools import cache
+from heapq import nlargest, nsmallest
+from math import prod
+
 from run_util import run_puzzle
 
+
+@cache
 def parse_data(data):
-    return [x for x in data.splitlines() if x]
+    return Counter(data.split())
 
 
 def part_a(data):
-    data = parse_data(data)
-    values = {}
-    for i in range(len(data)):
-        if data[i] not in values:
-            values[data[i]] = 1
-        else:
-            values[data[i]] += 1
+    counts = parse_data(data)
+    most_common = nlargest(3, counts, key=counts.get)
+    return prod(int(number) for number in most_common)
 
-    most_common = sorted(values.items(), key=lambda x: x[1], reverse=True)[:3]
-    i = 1
-    for k, v in most_common:
-        i *= int(k)
-
-    return i
 
 def part_b(data):
-    data = parse_data(data)
-    values = {}
-    for i in range(len(data)):
-        if data[i] not in values:
-            values[data[i]] = 1
-        else:
-            values[data[i]] += 1
-
-    least_common = sorted(values.items(), key=lambda x: x[1])[:3]
-    i = 1
-    for k, v in least_common:
-        i *= int(k)
-
-    return i
+    counts = parse_data(data)
+    least_common = nsmallest(3, counts, key=counts.get)
+    return prod(int(number) for number in least_common)
 
 
 def main():
