@@ -1,40 +1,26 @@
 # Copyright: https://github.com/michaelerne/adventofcode-2024/blob/main/template.py
 
 from run_util import run_puzzle
+from itertools import pairwise
+
+COLORS = 'roygbv'
+INDEX = {c: i for i, c in enumerate(COLORS)}
+START = 'r'
+
 
 def parse_data(data):
-    return [char for char in data.strip()]
+    return data.strip()
 
 
 def part_a(data):
-    data = parse_data(data)
-    current = 'r'
-    positions = {'r': 0, 'o': 1, 'y': 2, 'g': 3, 'b': 4, 'v': 5}
-    distance = 0
-    for char in data:
-        distance += ((positions[char] - positions[current] + 5) % 6) + 1
-        current = char
-    return distance
+    path = START + parse_data(data)
+    return sum((INDEX[b] - INDEX[a] - 1) % len(COLORS) + 1 for a, b in pairwise(path))
 
 
 def part_b(data):
     data = parse_data(data)
-    current = 'r'
-    positions = {'r': 0, 'v': 0, 'b': 0, 'g': 0, 'y': 0, 'o': 0}
-    for char in data:
-        positions[char] += 1
-    
-    count = 1
-    zeros = 0
-    for position in positions.values():
-        if position > 0:
-            count += position * 6 - 1
-            zeros = 0
-        else:
-            count -= 1
-            zeros += 1
-    
-    return count + zeros
+    furthest_back = max((INDEX[START] - INDEX[c]) % len(COLORS) for c in data)
+    return len(COLORS) * len(data) - furthest_back
 
 
 def main():
