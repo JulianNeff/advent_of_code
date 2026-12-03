@@ -4,36 +4,32 @@ from run_util import run_puzzle
 
 def parse_data(data):
     lines = data.splitlines()
-    entries = []
+    h, w = len(lines), max(map(len, lines))
+    stride = 2 * w
+    grid = 0
     for i, line in enumerate(lines):
-        for j, char in enumerate(line):
-            if char == '#':
-                entries.append((i, j))
-    return entries
+        row = int(''.join('1' if char == '#' else '0' for char in reversed(line)) or '0', 2)
+        grid |= row << (i * stride)
+    return grid, min(h, w), stride
+
+
+def count_squares(grid, stride, vectors):
+    count = 0
+    for dx, dy in vectors:
+        c = dx * stride + dy
+        e = dy * stride - dx
+        count += (grid & (grid >> c) & (grid >> e) & (grid >> (c + e))).bit_count()
+    return count
 
 
 def part_a(data):
-    points = parse_data(data)
-    count = 0
-    for a, b in points:
-        for c, d in points:
-            s = d - b
-            if c == a and s > 0 and (a + s, b) in points and (a + s, d) in points:
-                count += 1
-    return count
+    grid, size, stride = parse_data(data)
+    return count_squares(grid, stride, ((0, s) for s in range(1, size)))
 
 
 def part_b(data):
-    points = parse_data(data)
-    count = 0
-    for a, b in points:
-        for c, d in points:
-            dx, dy = c - a, d - b
-            if dx >= 0 and dy > 0:
-                e, f = a + dy, b - dx  
-                if (e, f) in points and (c + dy, d - dx) in points:
-                    count += 1
-    return count
+    grid, size, stride = parse_data(data)
+    return count_squares(grid, stride, ((dx, dy) for dy in range(1, size) for dx in range(size - dy)))
 
 
 def main():
