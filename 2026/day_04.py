@@ -2,25 +2,12 @@
 
 from run_util import run_puzzle
 
-def count_instructions(line):
-    for p in range(1, len(line) + 1):
-        if fits(line, p):
-            return p
-    return 0
-
-
 def fits(line, p):
-    table = list(line[:p])
-    for pos in range(p, len(line)):
-        c, k = line[pos], pos % p
-        if c == "?":
-            continue
+    return all(len(set(line[r::p]) - {"?"}) <= 1 for r in range(p))
 
-        if table[k] == "?": 
-            table[k] = c
-        elif table[k] != c:
-            return False
-    return True
+
+def count_instructions(line):
+    return next((p for p in range(1, len(line) + 1) if fits(line, p)), 0)
 
 
 def part_a(data):
