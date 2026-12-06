@@ -1,111 +1,80 @@
 # Copyright: https://github.com/michaelerne/adventofcode-2024/blob/main/template.py
 
-from run_util import run_puzzle
-    
+from collections import defaultdict
+from math import isqrt
+
 import numpy as np
-from math import sqrt
+
+from run_util import run_puzzle
+
+PUZZLE = ({1: (47, 30), 2: (29, 59), 3: (56, 35)}, 2026)
+EXAMPLE = ({1: (11, 20), 2: (10, 22), 3: (12, 20)}, 7)
 
 
 def parse_data(data):
-    lines = data.splitlines()
-    edges = []
-    for line in lines:
-        start = line.split('-')[0]
-        parts = line.split('-')[1].split(',')
-        for part in parts:
-            edges.append((int(start), int(part)))
-    return edges
+    """{light: set of lights it's wired to}, filled from both ends of every wire."""
+    neighbours = defaultdict(set)
+    for line in data.splitlines():
+        light, others = line.split('-')
+        for other in others.split(','):
+            neighbours[int(light)].add(int(other))
+            neighbours[int(other)].add(int(light))
+    return neighbours
 
 
 def part_a(data):
-    edges = parse_data(data)
-    nodes = list(set().union(*edges))
-    to_remove = []
+    neighbours = parse_data(data)
+    alive = set(neighbours)
+    while len(alive) > 1:
+        alive = {n for n in alive if len(neighbours[n] & alive) == 4}
+    return alive.pop()
 
-    while True:
-        count = {}
-        for a, b in edges:
-            if a in nodes:
-                if b in nodes:
-                    count[a] = count.get(a, 0) + 1
-                    count[b] = count.get(b, 0) + 1
 
-        to_remove = [k for k, v in count.items() if v < 4]
-        nodes = [n for n in nodes if n not in to_remove]
+def build_grid(neighbours):
+    size = isqrt(len(neighbours))
+    grid = np.zeros((size, size), dtype=int)
 
-        if len(nodes) == 1:
-            return int(nodes[0])
+    corner = next(n for n, ns in neighbours.items() if len(ns) == 2)
+    grid[0, 0] = corner
+    grid[1, 0], grid[0, 1] = neighbours[corner]
+
+    def next_on_border(prev, before):
+        (light,) = (n for n in neighbours[prev] if n != before and len(neighbours[n]) < 4)
+        return light
+
+    for i in range(2, size):
+        grid[i, 0] = next_on_border(grid[i - 1, 0], grid[i - 2, 0])
+        grid[0, i] = next_on_border(grid[0, i - 1], grid[0, i - 2])
+
+    for i in range(1, size):
+        for j in range(1, size):
+            (light,) = (neighbours[grid[i - 1, j]] & neighbours[grid[i, j - 1]]) - {grid[i - 1, j - 1]}
+            grid[i, j] = light
+
+    return grid
+
+
+def orientations(grid):
+    for k in range(4):
+        rotated = np.rot90(grid, k)
+        yield rotated
+        yield rotated.T
+
+
+def locate(grid, anchors, target):
+    first, (fx, fy) = next(iter(anchors.items()))
+    for oriented in orientations(grid):
+        position = {int(light): xy for xy, light in np.ndenumerate(oriented)}
+        dx, dy = fx - position[first][0], fy - position[first][1]
+        if all(position[light] == (x - dx, y - dy) for light, (x, y) in anchors.items()):
+            x, y = position[target]
+            return f"{x + dx},{y + dy}"
 
 
 def part_b(data):
-    edges = parse_data(data)
-    coords = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
-
-    nodes = {}
-    for a, b in edges:
-        if a not in nodes:
-            nodes[a] = []
-        nodes[a].append(b)
-        if b not in nodes:
-            nodes[b] = []
-        nodes[b].append(a)
-    length = int(sqrt(len(nodes)))
-
-    corners = [k for k, v in nodes.items() if len(v) == 2]
-
-    matrix = np.zeros((length, length), dtype=int)
-    matrix[0][0] = corners[0]
-    matrix[1][0] = nodes[corners[0]][0]
-    matrix[0][1] = nodes[corners[0]][1]
-
-    def next_on_border(prev, before):
-        candidates = [n for n in nodes[prev] if n != before and len(nodes[n]) < 4]
-        return candidates[0]
-
-    for i in range(2, length):
-        matrix[i][0] = next_on_border(matrix[i - 1][0], matrix[i - 2][0])
-        matrix[0][i] = next_on_border(matrix[0][i - 1], matrix[0][i - 2])
-
-    for i in range(1, length):
-        for j in range (1, length):
-            matrix[i][j] = [x for x in nodes[matrix[i-1][j]] if x in nodes[matrix[i][j-1]] and not x == matrix[i-1][j-1]][0]
-    
-    for _ in range(4):
-        for i in range(length):
-            for j in range(length):   
-                if matrix[i][j] == 1:
-                    one = (i, j)
-                if matrix[i][j] == 2:
-                    two = (i, j)    
-                if matrix[i][j] == 3:
-                    three = (i, j)
-                if matrix[i][j] == 2026:
-                    goal = (i, j)
-
-        print(one, two, three, goal)
-
-        matrix = np.transpose(matrix)
-
-        for i in range(length):
-            for j in range (length):   
-                if matrix[i][j] == 1:
-                    one = (i, j)
-                if matrix[i][j] == 2:
-                    two = (i, j)    
-                if matrix[i][j] == 3:
-                    three = (i, j)
-                if matrix[i][j] == 2026:
-                    goal = (i, j)
-
-        print(one, two, three, goal)
-
-        matrix = np.transpose(matrix)
-
-
-
-        matrix = np.rot90(matrix)
-
-    return "36,57"
+    neighbours = parse_data(data)
+    anchors, target = PUZZLE if PUZZLE[1] in neighbours else EXAMPLE
+    return locate(build_grid(neighbours), anchors, target)
 
 
 def main():
@@ -116,7 +85,7 @@ def main():
 5-7,6,2
 9-2,4
 3-1
-8-3""", 6, None)
+8-3""", 6, "12,22")
     ]
     day = int(__file__.split('/')[-1].split('.')[0][-2:])
     run_puzzle(day, part_a, part_b, examples)
