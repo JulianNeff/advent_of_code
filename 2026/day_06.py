@@ -12,7 +12,6 @@ EXAMPLE = ({1: (11, 20), 2: (10, 22), 3: (12, 20)}, 7)
 
 
 def parse_data(data):
-    """{light: set of lights it's wired to}, filled from both ends of every wire."""
     neighbours = defaultdict(set)
     for line in data.splitlines():
         light, others = line.split('-')
