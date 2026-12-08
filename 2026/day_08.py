@@ -4,7 +4,8 @@ from run_util import run_puzzle
 import math
 
 def parse_data(data):
-    return [line.split(": ")[1] for line in data.splitlines()]
+    seed, start, length = (line.split(": ")[1] for line in data.splitlines())
+    return seed, int(start), int(length)
 
 
 def char_at(seed, p):
@@ -15,21 +16,17 @@ def char_at(seed, p):
     return seed[p]
 
 
-def get_substring(data, part_b):
+def password(data, offset=0):
     seed, start, length = parse_data(data)
-    start, length = int(start), int(length)
-    start += 100000000000000 if part_b else 0
-
-    return "".join(char_at(seed, p) for p in range(start - 1, start + length - 1))
+    return "".join(char_at(seed, p) for p in range(start + offset - 1, start + offset + length - 1))
 
 
 def part_a(data):
-    return get_substring(data, part_b=False)
-
+    return password(data, offset=0)
 
 
 def part_b(data):
-    return get_substring(data, part_b=True)
+    return password(data, offset=10**14)
 
 
 def main():
