@@ -2,7 +2,7 @@
 
 from run_util import run_puzzle
 from collections import deque
-import heapq
+from itertools import combinations
 
 
 def parse_data(data):
@@ -42,40 +42,92 @@ def part_a(data):
     return count
 
 
-def shelter_distances(grid, area, shelters):
-    tables = [bfs(grid, shelter) for shelter in shelters if shelter in area]
-    return {cell: min(table[cell] for table in tables) for cell in area}
+def build(grid, robot, shelters):
+    area = bfs(grid, robot)
+    cells = [shelter for shelter in shelters if shelter in area]
+    index = {cell: k for k, cell in enumerate(cells)}
+    parent = list(range(len(cells)))
+    command = [-1] * len(cells)
+    goal = [0] * len(cells)
+    edges = 0
+    for i, j in cells:
+        for direction, (di, dj) in enumerate(((-1, 0), (1, 0), (0, -1), (0, 1))):
+            neighbour = (i + di, j + dj)
+            if neighbour in area:
+                edges += 1
+                if neighbour not in index:
+                    index[neighbour] = len(cells)
+                    cells.append(neighbour)
+                    parent.append(index[(i, j)])
+                    command.append(direction ^ 1)
+                    goal.append(goal[index[(i, j)]] + 1)
+    move = [
+        [index.get((i + di, j + dj), k) for k, (i, j) in enumerate(cells)]
+        for di, dj in ((-1, 0), (1, 0), (0, -1), (0, 1))
+    ]
+    tree = goal.count(0) == 1 and edges == 2 * (len(cells) - 1)
+    return index[robot], move, goal, parent, command, tree
+
+
+def alignment(rows, a, first, second):
+    missing = []
+    while a not in rows:
+        missing.append(a)
+        a = first[3][a]
+    previous = rows[a]
+    parent, command = second[3], second[4]
+    for a in reversed(missing):
+        row = [previous[0] + 1]
+        for b in range(1, len(parent)):
+            if command[b] == first[4][a]:
+                row.append(1 + previous[parent[b]])
+            else:
+                row.append(1 + min(previous[b], row[parent[b]]))
+        rows[a] = previous = row
+    return previous
+
+
+def estimate(state, mazes, pairs):
+    bound = max(maze[2][robot] for maze, robot in zip(mazes, state))
+    for x, y, rows in pairs:
+        row = rows.get(state[x]) or alignment(rows, state[x], mazes[x], mazes[y])
+        bound = max(bound, row[state[y]])
+    return bound
+
+
+def broadcast(mazes, pairs):
+    start = tuple(maze[0] for maze in mazes)
+    best = {start: 0}
+    bound = estimate(start, mazes, pairs)
+    buckets = {bound: [(0, start)]}
+    while buckets:
+        while buckets.get(bound):
+            steps, state = buckets[bound].pop()
+            if all(maze[2][robot] == 0 for maze, robot in zip(mazes, state)):
+                return steps
+            if steps > best[state]:
+                continue
+            for direction in range(4):
+                neighbour = tuple(maze[1][direction][robot] for maze, robot in zip(mazes, state))
+                if steps + 1 < best.get(neighbour, steps + 2):
+                    best[neighbour] = steps + 1
+                    buckets.setdefault(steps + 1 + estimate(neighbour, mazes, pairs), []).append((steps + 1, neighbour))
+        buckets.pop(bound, None)
+        bound += 1
+    raise ValueError("no common broadcast")
 
 
 def part_b(data):
     regions = parse_data(data)
     count = 1
     for grid, robots, shelters in regions:
-        areas = [bfs(grid, robot) for robot in robots]
-        goals = [shelter_distances(grid, area, shelters) for area in areas]
-        moves = [
-            {
-                (i, j): [(i + di, j + dj) if grid[i + di][j + dj] != "#" else (i, j) for di, dj in ((-1, 0), (1, 0), (0, -1), (0, 1))]
-                for i, j in area
-            }
-            for area in areas
+        mazes = [build(grid, robot, shelters) for robot in robots]
+        pairs = [
+            (x, y, {0: mazes[y][2]})
+            for x, y in combinations(range(len(mazes)), 2)
+            if mazes[x][5] and mazes[y][5]
         ]
-        start = tuple(robots)
-        best = {start: 0}
-        heap = [(max(goal[robot] for goal, robot in zip(goals, start)), 0, start)]
-        while heap:
-            _, steps, state = heapq.heappop(heap)
-            if all(goal[robot] == 0 for goal, robot in zip(goals, state)):
-                count *= steps
-                break
-            if steps > best[state]:
-                continue
-            for direction in range(4):
-                neighbour = tuple(move[robot][direction] for move, robot in zip(moves, state))
-                if steps + 1 < best.get(neighbour, steps + 2):
-                    best[neighbour] = steps + 1
-                    estimate = max(goal[robot] for goal, robot in zip(goals, neighbour))
-                    heapq.heappush(heap, (steps + 1 + estimate, steps + 1, neighbour))
+        count *= broadcast(mazes, pairs)
     return count
 
 
